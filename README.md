@@ -184,3 +184,9 @@ their average domestic gross per theater and win rate to see which of the two ha
 
 
 
+
+## Browser-based interactive demo
+
+[Open GitHub Pages demo (after Pages publication)](https://kunalkapoor07.github.io/Movie-Industry-Analysis/). No account or external provider required. Open `docs/index.html` directly for an offline copy, or serve `docs/` with `python -m http.server --directory docs 8000`.
+
+The dashboard uses aggregated output of the existing reproducible SQL analysis. It includes measure/group controls, an accessible table, CSV export and responsive layout. Refresh the checked-in aggregate data with `python generate_dashboard_data.py` after source data changes. No raw client rows are published.

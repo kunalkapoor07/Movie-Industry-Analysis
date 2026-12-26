@@ -1,3 +1,20 @@
+# Movie Industry Analysis
+
+Python exploratory data analysis for hypothetical movie-studio strategy. Includes original notebook, datasets, visualizations, and a new reproducible SQL-backed financial analysis.
+
+## Reproducible results
+
+```bash
+python analyze.py --output analysis.json
+python -m unittest discover -s tests -v
+```
+
+No external dependencies are required for the CLI. The source is the checked-in `IMDb_budgets.csv`. The current run retained **3,785 distinct title/year rows**, rejected 43 invalid or duplicate rows, and found that 75.06% had worldwide gross at least as high as their production budget. The gross-minus-budget sum is $308.26B in nominal source values; it is **not actual studio net profit**. SQL provides annual totals, top films by gross-minus-budget and nine illustrative gross-share/cost-multiplier scenarios. The analysis is descriptive; it does not model inflation, marketing, distribution, taxes, financing or streaming revenue. No causal claims or investment recommendations follow from the results.
+
+## Original exploratory notebook
+
+The following historical analysis is preserved for reference. Its terms "profit" and "margin" refer to simplified gross-minus-production-budget proxies, not net accounting profit. Its proposed budgets, release windows, cast criteria, and award thresholds are exploratory hypotheses, not validated causal or predictive rules. Data reflects the original analysis period and should not be treated as current market evidence.
+
 # Project Overview
 
 *Our hypothetical Company has announced that they would like to get into the movie industry. They will be creating a studio, however they have no knowledge of the movie industry. My goal is to collect, clean, and analyze movie data from a variety of sources so that I can provide recommendations to the company that will allow them to be successful in the movie industry.*
@@ -51,7 +68,7 @@ We also take a look at the top 25 movies in terms of profit to understand their 
 
 ![ProfitBudgetTop25](ProfitBudgetTop25.png)
 
-**Question 1 Conclusion:** Our Company should budget \$82,250,000 for a movie and that budget should correlate with a profit margin of 80\%.
+**Question 1 Conclusion:** the hypothetical studio should budget \$82,250,000 for a movie and that budget should correlate with a profit margin of 80\%.
 
 ## Question 2: Which movie genres are most commonly produced and does quantity equate to higher net profits?
 
@@ -65,7 +82,7 @@ Using the same `groupby` method, we select the median net profit and profit marg
 
 ![ProfitMarginGenre](ProfitMarginGenre.png)
 
-Lastly, we look at the percent of net profit by genre. This informs us as to how Our Company should allocate their movie budget to various films.
+Lastly, we look at the percent of net profit by genre. This informs us as to how the hypothetical studio should allocate their movie budget to various films.
 
 **Question 2 Conclusion:** Animation, adventure, and sci-Fi have the highest net profit of all genres. Analysis of profit margin shows that in addition animation, adventure, and sci-fi, horrors and musicals also have financial success.
 
@@ -81,7 +98,7 @@ Finally we plot the net profit by month for a small selection of genres.  We can
 
 ![ProfitbyMonthbyGenre](ProfitbyMonthbyGenre.png)
 
-**Question 3 Conclusion:** We recommend that Our Company release the bulk of their movies, especially Animation, during the summer months (i.e. May-July). Adventure, Drama and Comedy movies would see similar success if released in November, but the recommendation remains to focus on summer.
+**Question 3 Conclusion:** We recommend that the hypothetical studio release the bulk of their movies, especially Animation, during the summer months (i.e. May-July). Adventure, Drama and Comedy movies would see similar success if released in November, but the recommendation remains to focus on summer.
 
 ## Question 4: Which actors and directors tend to add the most value?
 
@@ -107,7 +124,7 @@ We follow the same process with directors, except we filter by using 5 or more m
 ![VARDirector](VARDirector.png)
 
 
-**Question 4 Conclusion:** We recommend that Our Company focus their cast and crew search to individuals who consistently score at least 1.0 on the VAR score. We can, with a high level of confidence, conclude that these individuals will elevate the overall production.
+**Question 4 Conclusion:** We recommend that the hypothetical studio focus their cast and crew search to individuals who consistently score at least 1.0 on the VAR score. These associations do not establish that individuals cause higher returns.
 
 ## Question 5: How much money should you spend on a movie to win an Oscar?
 
@@ -120,7 +137,7 @@ We use three nominations as the cutoff to filter our data and then look at the d
 
 ![3_Nominations](3_Nominations.png)
 
-**Question 5 Conclusion:** Our Company should spend at least $35,465,000 in order to make an Oscar-winning movie.
+**Question 5 Conclusion:** the hypothetical studio could investigate the observed $35,465,000 median budget; it does not guarantee an award.
 
 ## Question 6: What impact, if any, does runtime and movie rating have on Net Profit, Profit Margin and IMDb rating?
 
@@ -130,9 +147,9 @@ It's also important to see the net profits of each rating by genre. We first do 
 
 ![ProfitbyGenrebyRating](ProfitbyGenrebyRating.png)
 
-**Question 6 Conclusion:** We recommend that Microsoft take into consideration the rating of the movie based on the genre and target audience. If making animation movies, it is wise to stick to a G or PG rating, otherwise PG-13 is the sweetspot. In terms of runtime, there is little correlation in terms of overall profitability.
+**Question 6 Conclusion:** We recommend that the hypothetical studio take into consideration the rating of the movie based on the genre and target audience. If making animation movies, it is wise to stick to a G or PG rating, otherwise PG-13 is the sweetspot. In terms of runtime, there is little correlation in terms of overall profitability.
 
-## Question 7: Sticking to our analysis of Net Profit and Profit Margin, what should Microsoft determine to be the baseline for sustainable success?
+## Question 7: Sticking to our analysis of Net Profit and Profit Margin, what should the hypothetical studio determine to be the baseline for sustainable success?
 
 This analysis will require the use of the `studiobudgets_df dataframe`.  We first drop non-pertinent rows so that we can just focus on the studio performance. As we've done with other analyses, we use `groupby` and select the median as the primary measure of central tendency.
 We only select the top 25 studios as we are concerned with both being financial successful as well as being recognized as one of the major studios in the industry.
@@ -140,7 +157,7 @@ We only select the top 25 studios as we are concerned with both being financial 
 
 ![NetProfitStudio](NetProfitStudio.png)
 
-**Question 7 Conclusion:** Our Company should aim for a profit margin of 66% and a net profit of slightly over 50 million per movie to compete with the top existing studios.
+**Question 7 Conclusion:** the hypothetical studio should aim for a profit margin of 66% and a net profit of slightly over 50 million per movie to compete with the top existing studios.
 
 ## Question 8: Based on the success of current competitors, which should we look to for best practices?
 
@@ -163,7 +180,7 @@ The joining only leaves us with 66 movies upon which to draw conclusions.  That 
 their average domestic gross per theater and win rate to see which of the two has performed better.
 
 
-**Question 8 Conclusion:** Our Company should look towards Disney based upon domestic gross per theater and win rate. This means that Our Company should on average target for a movie to be in a maxium of 3818 theaters at its peak. 
+**Question 8 Conclusion:** the hypothetical studio should look towards Disney based upon domestic gross per theater and win rate. This means that the hypothetical studio should on average target for a movie to be in a maxium of 3818 theaters at its peak. 
 
 
 

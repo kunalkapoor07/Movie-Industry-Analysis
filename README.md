@@ -1,192 +1,73 @@
 # Movie Industry Analysis
 
-Python exploratory data analysis for hypothetical movie-studio strategy. Includes original notebook, datasets, visualizations, and a new reproducible SQL-backed financial analysis.
+Which films grossed less than they cost, and would yours? An analysis of 3,769 films, with a planner that compares a film idea to the real films most like it.
 
-## Reproducible results
+**[Open the live planner](https://kunalkapoor07.github.io/Movie-Industry-Analysis/)**
+
+![The planner showing 40 horror films similar to a $9.5M idea](images/planner.png)
+
+## What the data says
+
+For 2,745 films released from 2000 to 2019, in 2020 dollars:
+
+- **One in four grossed less worldwide than its production budget.** The typical film grossed 2.1 times its budget.
+- **The largest films were the safest.** 14% of films over $100M fell short, against 29% of films under $5M.
+- **Horror was the best value.** The typical horror film cost $16M and grossed 3.1 times that. Animation fell short least often (10%) but typically cost $101M.
+- **September and October were the weakest months.** About a third of those releases fell short.
+- **An actor's past gains barely predicted later ones.** Across 198 actors the rank correlation was 0.14.
+
+These are patterns, not causes. Studios choose a film's budget and month because of what they expect it to earn.
+
+## How well can gross be predicted?
+
+Three methods were trained on 2,830 films released up to 2012 and tested on 928 films from 2013 to 2019.
+
+| Method | Typical miss | Within double or half | R² |
+|---|---:|---:|---:|
+| Budget × usual multiple for the genre | ×2.00 | 49.9% | 0.52 |
+| Ridge regression (budget, genre, rating, month) | ×2.04 | 48.8% | 0.50 |
+| 40 most similar films | ×2.07 | 48.1% | 0.51 |
+| Same guess for every film | ×3.04 | 34.6% | -0.01 |
+
+The regression did **not** beat the simple genre multiple. The planner uses similar films because they are about as accurate and you can see the films behind the answer. All three are rough: a typical miss of ×2 means the real gross was half or double the estimate. The similar films expected 27.6% of the test films to fall short, and 21.4% did.
+
+## First conclusions, checked again
+
+| First conclusion | Now |
+|---|---|
+| Budget $82M for an 80% margin | Does not hold. It came from the 25 most profitable films. |
+| Animation, adventure and sci-fi earn the most | Holds. They also fall short least often, along with family films. |
+| Release most films in summer | Partly holds. January does as well. |
+| Hire actors with high past profits | Does not hold. |
+| Spend $35M to win an Oscar | Not supported. The awards file is almost entirely winning films. |
+| PG-13 is the best rating outside animation | Partly holds. PG does as well. |
+| Aim for a 66% margin per film | Does not hold for a new studio. It described the 25 leading ones. |
+| Copy Disney and open in 3,818 cinemas | Not supported. It rests on 66 films. |
+
+The first analysis is in [notebook/](notebook/README.md).
+
+## Run it
+
+Open `docs/index.html` in a browser. Nothing needs installing.
 
 ```bash
-python analyze.py --output analysis.json
-python -m unittest discover -s tests -v
+pip install -r requirements-dev.txt
+python compare_methods.py                  # the prediction test above
+python generate_dashboard_data.py          # rebuild docs/data.js
+python analyze.py                          # yearly totals from SQL
+python -m unittest discover -s tests -v    # needs Google Chrome and Python 3.12+
 ```
 
-No external dependencies are required for the CLI. The source is the checked-in `IMDb_budgets.csv`. The current run retained **3,785 distinct title/year rows**, rejected 43 invalid or duplicate rows, and found that 75.06% had worldwide gross at least as high as their production budget. The gross-minus-budget sum is $308.26B in nominal source values; it is **not actual studio net profit**. SQL provides annual totals, top films by gross-minus-budget and nine illustrative gross-share/cost-multiplier scenarios. The analysis is descriptive; it does not model inflation, marketing, distribution, taxes, financing or streaming revenue. No causal claims or investment recommendations follow from the results.
-
-## Original exploratory notebook
-
-The following historical analysis is preserved for reference. Its terms "profit" and "margin" refer to simplified gross-minus-production-budget proxies, not net accounting profit. Its proposed budgets, release windows, cast criteria, and award thresholds are exploratory hypotheses, not validated causal or predictive rules. Data reflects the original analysis period and should not be treated as current market evidence.
-
-# Project Overview
-
-*Our hypothetical Company has announced that they would like to get into the movie industry. They will be creating a studio, however they have no knowledge of the movie industry. My goal is to collect, clean, and analyze movie data from a variety of sources so that I can provide recommendations to the company that will allow them to be successful in the movie industry.*
-
-
-## Python Libaries Used
-### *pandas, numpy, seaborn, matplotlip, datetime*
-
-## Data and Exploration
-### Web-scrapping<br />
-
-The web-scraped data used in this project was collected from the following sources:
-
-1. https://www.the-numbers.com/movie/budgets/all/1
-2. https://www.imdb.com/search/title/?title_type=feature&num_votes=5000,&languages=en&sort=boxoffice_gross_us,desc&start=1&explore=genres&ref_=adv_nx
-3. https://www.boxofficemojo.com/chart/most_theaters/?by_studio_type=major
-4. https://www.moviefone.com/movies/2019/?page=1
-5. https://en.wikipedia.org/wiki/List_of_Academy_Award-winning_films
-
-### Exploration Questions <br />
-
-In my analysis I explore and answer the following questions:
-
-1. What are the most profitable movies and how much should you spend?
-2. Which movie genres are most commonly produced and does quantity equate to higher net profits?
-3. What is the best time of the year to release a movie?
-4. Which actors and directors tend to add the most value?
-5. How much money should you spend to win an Oscar?
-6. What impact, if any, does runtime and movie rating have on Net Profit, Profit Margin and IMDb rating?
-7. Sticking to our analysis of Net Profit and Profit Margin, what should our Company determine to be the baseline for sustainable success?
-8. Based on the success of current competitors, which should we look to for best practices?
-
-## Question 1: What are the most profitable movies and how much should you spend?
-
-To answer this question and provide a recommendation we'll make use of a budgets dataframe called `imdb_budgets_df`. Our analysis will require that we use the data to calculate profit and profit margin.
-
-```
-imdb_budgets_df['Profit'] = imdb_budgets_df['Worldwide Gross'] - imdb_budgets_df['Production Budget']
-
-imdb_budgets_df['Profit_Margin'] = (imdb_budgets_df['Worldwide Gross'] - 
-                                    imdb_budgets_df['Production Budget'])/imdb_budgets_df['Worldwide Gross']
-```
-
-We will also create two columns called `Adjusted_Budget` and `Adjusted_Profit` where we recalculate a movie's budget and profit to account for inflation and allow us to perform analysis based on the value of the 2020 dollar.
-
-We examine the overall trend of budget versus profit to see if there's any correlation.
-
-![BudgetVProfit](BudgetVProfit.png)
-
-We also take a look at the top 25 movies in terms of profit to understand their financial success and how closely we should attempt to emulate their budget. We can see in the graph below there are a few outliers so the median will end up being more useful in determining our final budget.
-
-![ProfitBudgetTop25](ProfitBudgetTop25.png)
-
-**Question 1 Conclusion:** the hypothetical studio should budget \$82,250,000 for a movie and that budget should correlate with a profit margin of 80\%.
-
-## Question 2: Which movie genres are most commonly produced and does quantity equate to higher net profits?
-
-We first count the number of movies in each genre and plot those results on a bar graph.
-```
-m_by_genre = genre_budgets_df.groupby('Genre', as_index=False)['Movie'].count().sort_values(by='Movie', ascending=False)
-```
-Using the same `groupby` method, we select the median net profit and profit margin for each genre. We use the median in this case as the mean is likely skewed by outliers. Outliers could either be movies with enormous profits or movies having negative profit.
-
-![NetProfitGenre.png](NetProfitGenre.png)
-
-![ProfitMarginGenre](ProfitMarginGenre.png)
-
-Lastly, we look at the percent of net profit by genre. This informs us as to how the hypothetical studio should allocate their movie budget to various films.
-
-**Question 2 Conclusion:** Animation, adventure, and sci-Fi have the highest net profit of all genres. Analysis of profit margin shows that in addition animation, adventure, and sci-fi, horrors and musicals also have financial success.
-
-## Question 3: What is the best time of the year to release a movie?
-
-We start by converting the dates from the `imdb_budgets_df` dataframe to a datetime object.  We then do a count by month to see the number of movies released in each month.
-
-When grouping by month, we can select the `Net Profit` and `Profit Margin` columns so that we can see which months have the most financial success.
-
-![MarginByMonth](MarginByMonth.png)
-
-Finally we plot the net profit by month for a small selection of genres.  We can see that there is a general trend amongst these genres for the profit in each month.
-
-![ProfitbyMonthbyGenre](ProfitbyMonthbyGenre.png)
-
-**Question 3 Conclusion:** We recommend that the hypothetical studio release the bulk of their movies, especially Animation, during the summer months (i.e. May-July). Adventure, Drama and Comedy movies would see similar success if released in November, but the recommendation remains to focus on summer.
-
-## Question 4: Which actors and directors tend to add the most value?
-
-In this section we are going to take a look at the average net profit across all movies. From there we want to determine which actors and directors consistently appear in movies where the net profit substantially exceeds the average. We will represent this in a field called Value Above Replacement(VAR). To further simplify this concept; if across all movies the average net profit is 100 dollars and the average net profit of movies from 'Actor: X' is 200 dollars he/she would have a VAR of 2. This number represents X times over the average. To eliminate outliers we will look at actors who appear in 10 or more movies and directors who work in 5 or more.
-
-We'll use the `actors_df` dataframe, adjust for inflation, and calculate profit as we did in Question 1. Then filter by actors who have starred in 10 or more movies.
-
-```
-actor_counts = actors_df['value'].value_counts()
-actor_list = actor_counts[actor_counts >= 10].index.tolist()
-actors_df = actors_df[actors_df['value'].isin(actor_list)]
-```
-
-To calculate VAR:
-```
-actor_total = actors_df.groupby(['value'],  as_index=False)['Net Profit'].mean().sort_values(by='Net Profit', ascending=False)
-actor_total['VAR'] = (actor_total['Net Profit']/actor_total['Net Profit'].mean())
-```
-We follow the same process with directors, except we filter by using 5 or more movies instead of 10.
-
-![VARActor](VARActor.png)
-
-![VARDirector](VARDirector.png)
-
-
-**Question 4 Conclusion:** We recommend that the hypothetical studio focus their cast and crew search to individuals who consistently score at least 1.0 on the VAR score. These associations do not establish that individuals cause higher returns.
-
-## Question 5: How much money should you spend on a movie to win an Oscar?
-
-In this analysis we will join the `imdb_budgets_df` and `awards_df` dataframes so that we explore correlations between budgets and Oscar wins. We first look at a distribution of the budget for movies that have been Oscar-nominated.  We also look at the win rates for the nominated movies so that we can establish the minimum number of nominations required to secure at least one win. For this analysis the minimum number or nominations 
-required was three.
-
-![Oscar_Nominated](Oscar_Nominated.png)
-
-We use three nominations as the cutoff to filter our data and then look at the distribution of budgets again. We use the median as our measure of central tendency due to a large standard deviation in the data.
-
-![3_Nominations](3_Nominations.png)
-
-**Question 5 Conclusion:** the hypothetical studio could investigate the observed $35,465,000 median budget; it does not guarantee an award.
-
-## Question 6: What impact, if any, does runtime and movie rating have on Net Profit, Profit Margin and IMDb rating?
-
-To answer this question we will only focus on the 4 ratings: G, PG, PG-13, and R. We then count the ratings to see how many movies fall within each category.  From there we can examine the net profit and profit margin of genre to see which has the most financial success.
-
-It's also important to see the net profits of each rating by genre. We first do a `groupby` on rating and genre and then create a pivot table so that we can see the net profits of each rating in each genre.  This will guide us as to what ratings should be targeted based on the genre of the movie being made.
-
-![ProfitbyGenrebyRating](ProfitbyGenrebyRating.png)
-
-**Question 6 Conclusion:** We recommend that the hypothetical studio take into consideration the rating of the movie based on the genre and target audience. If making animation movies, it is wise to stick to a G or PG rating, otherwise PG-13 is the sweetspot. In terms of runtime, there is little correlation in terms of overall profitability.
-
-## Question 7: Sticking to our analysis of Net Profit and Profit Margin, what should the hypothetical studio determine to be the baseline for sustainable success?
-
-This analysis will require the use of the `studiobudgets_df dataframe`.  We first drop non-pertinent rows so that we can just focus on the studio performance. As we've done with other analyses, we use `groupby` and select the median as the primary measure of central tendency.
-We only select the top 25 studios as we are concerned with both being financial successful as well as being recognized as one of the major studios in the industry.
-
-
-![NetProfitStudio](NetProfitStudio.png)
-
-**Question 7 Conclusion:** the hypothetical studio should aim for a profit margin of 66% and a net profit of slightly over 50 million per movie to compete with the top existing studios.
-
-## Question 8: Based on the success of current competitors, which should we look to for best practices?
-
-We take the `theaters_df` dataframe and a column called `dollars_per_theater` to see what the average domestic gross per theater is for a movie.  We then `groupby` by studio so that we can compare each studio.
-
-![DomesticPerTheater](DomesticPerTheater.png)
-
-
-We also investigate the correlation between the average maximum number of theaters and average domestic gross per studio.
-
-![TheatersVGross](TheatersVGross.png)
-
-We perform a join between the `theaters_df` and `awards_df` dataframes to further explore this question.
-```
-theaters_df.set_index(['title', 'year'], inplace=True)
-theaters_and_awards = theaters_df.join(awards_df, how='inner', on=['title', 'year'])
-```
-
-The joining only leaves us with 66 movies upon which to draw conclusions.  That is not ideal, but two studios - Disney and Warner Bros. - stand out among the rest as they have 22 and 15 of the movies in this dataframe, respectively. This is more than double any other studio.  We then compare 
-their average domestic gross per theater and win rate to see which of the two has performed better.
-
-
-**Question 8 Conclusion:** the hypothetical studio should look towards Disney based upon domestic gross per theater and win rate. This means that the hypothetical studio should on average target for a movie to be in a maxium of 3818 theaters at its peak. 
-
-
-
-
-## Browser-based interactive demo
-
-[Open GitHub Pages demo (after Pages publication)](https://kunalkapoor07.github.io/Movie-Industry-Analysis/). No account or external provider required. Open `docs/index.html` directly for an offline copy, or serve `docs/` with `python -m http.server --directory docs 8000`.
-
-The dashboard uses aggregated output of the existing reproducible SQL analysis. It includes measure/group controls, an accessible table, CSV export and responsive layout. Refresh the checked-in aggregate data with `python generate_dashboard_data.py` after source data changes. No raw client rows are published.
+| File | Job |
+|---|---|
+| `movie_model.py` | Cleans the films, adjusts for inflation, trains and tests the methods |
+| `findings.py` | Works out every number in the story |
+| `docs/` | The planner and story, in plain JavaScript |
+| `tests/` | Data checks, and a Chrome test that the page picks the same films as Python |
+
+## Data and limits
+
+- The film files in `data/` were collected for the original project from The Numbers, IMDb, Box Office Mojo, Moviefone and Wikipedia. They have not been refreshed since 2020, and their owners' terms apply.
+- `data/cpi_annual.csv` holds yearly averages of the US consumer price index (CPI-U) from the Bureau of Labor Statistics, through [datasets/cpi-us](https://github.com/datasets/cpi-us).
+- Films without a published budget are missing. Those are often small films, so real loss rates are probably higher.
+- Cinemas keep a share of the gross, and marketing is not in the budget. A film usually needs well over its budget to make a profit.

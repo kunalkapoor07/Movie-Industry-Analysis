@@ -1,4 +1,6 @@
-import tempfile, unittest, pathlib
+import pathlib
+import tempfile
+import unittest
 from analyze import analyze,number
 class Tests(unittest.TestCase):
     def test_invalid(self):

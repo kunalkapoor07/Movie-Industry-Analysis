@@ -4,6 +4,7 @@ import csv
 import json
 import math
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 def number(value):
@@ -14,7 +15,7 @@ def number(value):
         return None
 
 def analyze(path):
-    with open(path,encoding='utf-8-sig',newline='') as f, sqlite3.connect(':memory:') as db:
+    with open(path,encoding='utf-8-sig',newline='') as f, closing(sqlite3.connect(":memory:")) as db:
         db.execute('CREATE TABLE films (title TEXT, year TEXT, budget REAL, gross REAL, domestic REAL)')
         rejected=0; seen=set()
         for r in csv.DictReader(f):
@@ -35,7 +36,7 @@ def analyze(path):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--input',type=Path,default=Path(__file__).parent/'IMDb_budgets.csv')
+    p.add_argument('--input',type=Path,default=Path(__file__).parent/'data'/'IMDb_budgets.csv')
     p.add_argument('--output',type=Path)
     a=p.parse_args()
     result=json.dumps(analyze(a.input),indent=2,allow_nan=False)

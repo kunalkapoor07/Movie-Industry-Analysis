@@ -1,1 +1,168 @@
-const $=id=>document.getElementById(id);const fmt=n=>typeof n==='number'?new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(n):String(n??'—');function element(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function cards(metrics){const box=$('metrics');box.replaceChildren();metrics.forEach(([label,value])=>{const c=element('div',undefined,'card');c.append(element('span',label),element('strong',value));box.append(c)})}function table(rows,cols){const t=$('results');t.replaceChildren();const h=element('thead'),hr=element('tr');cols.forEach(c=>hr.append(element('th',c[1])));h.append(hr);t.append(h);const b=element('tbody');for(const r of rows){const tr=element('tr');cols.forEach(([key])=>tr.append(element('td',fmt(r[key]))));b.append(tr)}t.append(b)}function bars(rows,key,metric){const area=$('bars');area.replaceChildren();const max=Math.max(1,...rows.map(r=>Math.abs(r[metric])));for(const r of rows){const row=element('div',undefined,'bar-row'),track=element('div',undefined,'bar-track'),bar=element('div',undefined,'bar'+(r[metric]<0?' negative':''));bar.style.width=(Math.abs(r[metric])/max*100)+'%';track.append(bar);row.append(element('span',r[key]),track,element('span',fmt(r[metric])));area.append(row)}}function exportCsv(rows,cols){const q=x=>'"'+String(x??'').replaceAll('"','""')+'"';const csv=[cols.map(c=>q(c[1])).join(','),...rows.map(r=>cols.map(c=>q(r[c[0]])).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=element('a');a.href=url;a.download='aggregate-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}cards([['Valid distinct title/year rows',fmt(DATA.summary.films)],['Worldwide gross ($)',fmt(DATA.summary.worldwide_gross)],['Production budget ($)',fmt(DATA.summary.production_budget)],['Gross less budget ($)',fmt(DATA.summary.gross_minus_budget)]]);const years=DATA.annual.map(r=>r.year);for(const id of ['start','end'])for(const y of years){const o=element('option',y);o.value=y;$(id).append(o)}$('start').value=years[Math.max(0,years.length-12)];$('end').value=years.at(-1);const cols=[['year','Year'],['films','Films'],['gross_minus_budget','Gross less budget ($)'],['gross_to_budget_ratio','Gross/budget ratio']];let rows=[];function update(){const a=+$('start').value,b=+$('end').value,m=$('measure').value;rows=DATA.annual.filter(r=>+r.year>=a&&+r.year<=b);$('status').textContent=a>b?'Choose a start year earlier than the end year.':rows.length+' annual groups; chart shows the latest 12 selected years.';bars(rows.slice(-12),'year',m);table(rows,cols)}function scenario(){const r=DATA.hypothetical_sensitivity.find(x=>x.gross_share===+$('share').value&&x.cost_multiplier===+$('cost').value);$('scenario').textContent='Hypothetical aggregate surplus: $'+fmt(r.aggregate_scenario_surplus)}for(const id of ['start','end','measure'])$(id).addEventListener('change',update);for(const id of ['share','cost'])$(id).addEventListener('change',scenario);$('download').addEventListener('click',()=>exportCsv(rows,cols));update();scenario();
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const F = DATA.findings;
+const SVG = "http://www.w3.org/2000/svg";
+const dollars = (m) => m >= 1000 ? `$${(m / 1000).toFixed(1)}B` : m >= 10 ? `$${Math.round(m)}M` : `$${m.toFixed(1)}M`;
+const percent = (v) => `${Math.round(v * 100)}%`;
+const times = (v) => `${v.toFixed(1)}×`;
+
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "class") node.className = value; else node.setAttribute(name, value);
+  }
+  node.append(...children);
+  return node;
+}
+function svg(tag, attributes = {}, text) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/* ---------- Planner ---------- */
+DATA.genres.forEach((g) => $("genre").append(el("option", { value: g }, g)));
+$("genre").value = "Horror";
+$("budget").value = 38;
+// The slider runs from $1M to $400M, with equal steps for equal ratios.
+const budgetValue = () => {
+  const raw = 400 ** ($("budget").value / 100);
+  return raw < 10 ? Math.round(raw * 2) / 2 : raw < 100 ? Math.round(raw) : Math.round(raw / 5) * 5;
+};
+let shown = [];
+
+function dotPlot(host, films) {
+  const width = Math.max(280, host.clientWidth);
+  const radius = width < 480 ? 5 : 6;
+  const LOW = 0.1, HIGH = 30;
+  const x = (m) => 14 + (Math.log(Math.min(HIGH, Math.max(LOW, m)) / LOW) / Math.log(HIGH / LOW)) * (width - 28);
+  // Stack each dot at the lowest height where it touches no other dot.
+  const placed = [];
+  for (const film of [...films].sort((a, b) => a.multiple - b.multiple)) {
+    const cx = x(film.multiple);
+    let level = 0;
+    while (placed.some((p) => p.level === level && Math.abs(p.cx - cx) < radius * 2 + 2)) level += 1;
+    placed.push({ film, cx, level });
+  }
+  const top = Math.max(...placed.map((p) => p.level));
+  const base = 34 + top * (radius * 2 + 2) + radius;
+  const height = base + radius + 28;
+  const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, width: "100%", tabindex: "0", role: "img",
+    "aria-label": "Each dot is one film, placed by gross divided by budget. Use the left and right arrow keys to read each film. The same films are in the table below." });
+  root.append(svg("line", { x1: x(1), x2: x(1), y1: 20, y2: base + radius + 6, class: "even" }));
+  root.append(svg("text", { x: x(1) - 8, y: 14, "text-anchor": "end" }, width < 480 ? "Less than cost" : "Grossed less than cost"));
+  root.append(svg("text", { x: x(1) + 8, y: 14 }, "More"));
+  root.append(svg("line", { x1: 0, x2: width, y1: base + radius + 6, y2: base + radius + 6, class: "axis" }));
+  [[0.1, "0.1×"], [0.3, "0.3×"], [1, "1×"], [3, "3×"], [10, "10×"], [30, "30×+"]].forEach(([m, name]) =>
+    root.append(svg("text", { x: x(m), y: height - 4, "text-anchor": m === LOW ? "start" : m === HIGH ? "end" : "middle", class: "tick" }, name)));
+  const dots = placed.map(({ film, cx, level }) => {
+    const dot = svg("circle", { cx, cy: base - level * (radius * 2 + 2), r: radius, class: film.multiple < 1 ? "lost" : "made" });
+    root.append(dot);
+    return dot;
+  });
+  let current = -1;
+  const pick = (i) => {
+    if (current >= 0) dots[current].classList.remove("on");
+    current = i;
+    dots[i].classList.add("on");
+    const f = placed[i].film;
+    $("film-readout").replaceChildren(el("strong", {}, `${f.title} (${f.year})`),
+      ` cost ${dollars(f.budget)} and grossed ${dollars(f.gross)}, ${times(f.multiple)} its budget.`);
+  };
+  root.addEventListener("pointermove", (event) => {
+    const box = root.getBoundingClientRect();
+    const px = (event.clientX - box.left) * (width / box.width), py = (event.clientY - box.top) * (height / box.height);
+    let best = 0, bestDistance = Infinity;
+    placed.forEach((p, i) => {
+      const d = Math.hypot(p.cx - px, base - p.level * (radius * 2 + 2) - py);
+      if (d < bestDistance) { best = i; bestDistance = d; }
+    });
+    if (bestDistance < 40) pick(best);
+  });
+  root.addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    pick(Math.max(0, Math.min(placed.length - 1, current + step)));
+  });
+  host.replaceChildren(root);
+  pick(Math.floor(placed.length / 2));
+}
+
+function plan() {
+  const budget = budgetValue();
+  const genre = $("genre").value;
+  const months = $("season").value ? $("season").value.split(",").map(Number) : null;
+  shown = similarFilms(genre, budget, months);
+  const result = outlook(shown, budget);
+  $("budget-text").textContent = dollars(budget);
+  $("budget").setAttribute("aria-valuetext", `${budget} million dollars`);
+  $("verdict").textContent = result.lost
+    ? `${result.lost} of the ${shown.length} most similar films grossed less than they cost`
+    : `All ${shown.length} of the most similar films grossed at least what they cost`;
+  const costs = shown.map((f) => f.budget);
+  $("range").textContent = `At their rates, a ${dollars(budget)} film would typically gross about ${dollars(result.typical)}. `
+    + `Four in five would land between ${dollars(result.low)} and ${dollars(result.high)}. `
+    + `These films cost from ${dollars(Math.min(...costs))} to ${dollars(Math.max(...costs))}.`;
+  dotPlot($("dots"), shown);
+  const body = el("tbody");
+  [...shown].sort((a, b) => b.multiple - a.multiple).forEach((f) => body.append(el("tr", {},
+    el("th", { scope: "row" }, f.title), ...[f.year, dollars(f.budget), dollars(f.gross), times(f.multiple)].map((v) => el("td", {}, String(v))))));
+  $("films").replaceChildren(el("table", {}, el("caption", {}, "Amounts in 2020 dollars"),
+    el("thead", {}, el("tr", {}, ...["Film", "Year", "Budget", "Worldwide gross", "Gross ÷ budget"].map((h) => el("th", { scope: "col" }, h)))), body));
+}
+$("plan").addEventListener("input", plan);
+$("plan").addEventListener("submit", (event) => event.preventDefault());
+$("films-csv").addEventListener("click", () => {
+  const quote = (v) => `"${String(v).replaceAll('"', '""')}"`;
+  const lines = [["film", "year", "budget_musd_2020", "gross_musd_2020", "gross_over_budget"],
+    ...shown.map((f) => [f.title, f.year, f.budget, f.gross, f.multiple.toFixed(3)])].map((r) => r.map(quote).join(","));
+  const url = URL.createObjectURL(new Blob([`${lines.join("\n")}\n`], { type: "text/csv" }));
+  el("a", { href: url, download: "similar-films.csv" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+/* ---------- Story ---------- */
+function bars(host, heads, rows, strong = []) {
+  const max = Math.max(...rows.map((r) => r.value));
+  host.replaceChildren(el("table", {},
+    el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { scope: "col" }, h)))),
+    el("tbody", {}, ...rows.map((r) => {
+      const bar = el("i", { class: strong.includes(r.label) ? "strong" : "" });
+      bar.style.width = `${(r.value / max) * 100}%`;
+      return el("tr", {}, el("th", { scope: "row" }, r.label),
+        el("td", { class: "bar" }, el("span", {}, bar), el("b", {}, r.text)),
+        ...(r.extra ? [el("td", {}, r.extra)] : []));
+    }))));
+}
+const lossRows = (rows) => rows.map((r) => ({ label: r.label, value: r.lost, text: percent(r.lost), extra: times(r.multiple) }));
+const find = (rows, label) => rows.find((r) => r.label === label);
+const HEADS = (name) => [name, "Films that grossed less than they cost", "Typical gross ÷ budget"];
+
+$("overall").textContent = `One film in four released from 2000 to 2019 grossed less worldwide than it cost to make. The typical film grossed ${times(F.overall.multiple)} its budget.`;
+const small = F.budget[0], big = F.budget.at(-1);
+$("budget-story").textContent = `${percent(big.lost)} of films that cost over $100M grossed less than their budget, against ${percent(small.lost)} of films under $5M. The smallest films have the highest typical return, so they are the gamble with the most to win.`;
+bars($("by-budget"), HEADS("Budget"), lossRows(F.budget), [big.label]);
+const horror = find(F.genre, "Horror"), animation = find(F.genre, "Animation"), last = F.genre.at(-1);
+$("genre-story").textContent = `Only ${percent(animation.lost)} of animated films fell short, but the typical one cost ${dollars(animation.budget)}. Horror films typically grossed ${times(horror.multiple)} a ${dollars(horror.budget)} budget. ${last.label} films fell short most often, at ${percent(last.lost)}.`;
+bars($("by-genre"), HEADS("Genre"), lossRows(F.genre), ["Animation", "Horror"]);
+const sep = find(F.month, "Sep"), oct = find(F.month, "Oct"), may = find(F.month, "May");
+$("month-story").textContent = `${percent(sep.lost)} of September films and ${percent(oct.lost)} of October films grossed less than they cost, against ${percent(may.lost)} in May. Studios choose months on purpose, so part of this gap is the kind of film they put there.`;
+bars($("by-month"), HEADS("Month"), lossRows(F.month), ["Sep", "Oct"]);
+const c = F.careers;
+$("career-story").textContent = `For ${c.actors} actors with at least four films both before and after 2010, the rank correlation between their average gain in each period was ${c.rank_correlation}. A value of 1 would mean the order stayed the same, and 0 means no link.`;
+bars($("by-career"), ["Average gain per film", "Middle actor of the group"], [
+  { label: "Top quarter, to 2009", value: c.top_before, text: dollars(c.top_before) },
+  { label: "The same actors, from 2010", value: c.top_after, text: dollars(c.top_after) },
+  { label: "All these actors, from 2010", value: c.all_after, text: dollars(c.all_after) },
+], ["The same actors, from 2010"]);
+
+let lastWidth = window.innerWidth;
+window.addEventListener("resize", () => {
+  if (window.innerWidth === lastWidth) return;
+  lastWidth = window.innerWidth;
+  requestAnimationFrame(() => dotPlot($("dots"), shown));
+});
+plan();

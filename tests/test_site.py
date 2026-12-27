@@ -2,8 +2,10 @@
 import math
 import unittest
 
+import numpy as np
 from playwright.sync_api import sync_playwright
 
+import estimator
 import movie_model
 
 PAGE = (movie_model.BASE / "docs" / "index.html").as_uri()
@@ -46,12 +48,40 @@ class Site(unittest.TestCase):
 
     def test_controls_change_the_answer(self):
         before = self.page.locator("#verdict").inner_text()
-        self.page.select_option("#genre", "History")
+        self.page.select_option("#genre", "Drama")
         self.assertNotEqual(before, self.page.locator("#verdict").inner_text())
         self.assertEqual(self.page.locator("#dots circle").count(), movie_model.SIMILAR_FILMS)
         self.page.locator("#budget").press("End")
         self.assertEqual(self.page.locator("#budget-text").inner_text(), "$400M")
         self.assertTrue(math.isfinite(self.page.evaluate("outlook(shown, 400).typical")))
+
+    def test_estimate_matches_python(self):
+        films = estimator.load()
+        chosen = estimator.test(films)["chosen"]
+        genres, _, people, fitted = estimator.train(films, movie_model.TEST_YEARS[1])
+        wan = estimator.shrunk(people["directors", "James Wan"])
+        idea = {"budget": 20e6, "genres": ["Horror", "Mystery"], "rating": "R", "month": 8,
+                "record": {"director": wan, "cast": 0.0, "in_series": 0.0, "series": 0.0, "length": math.log10(100 / 110)}}
+        expected = estimator.predict(fitted[chosen], [idea], genres, estimator.CHOICES[chosen])[0]
+        plan = {"budget": 20, "genres": ["Horror", "Mystery"], "rating": "R", "months": [8], "minutes": 100,
+                "director": ["James Wan"], "cast": [], "follows": ""}
+        shown = self.page.evaluate("p => Object.values(effects(p)).reduce((a, b) => a + b, 0)", plan)
+        self.assertAlmostEqual(shown, expected, places=2)
+        misses = np.array(self.page.evaluate("MODEL.misses"))
+        self.assertAlmostEqual(self.page.evaluate("p => estimate(p).chance", plan),
+                               estimator.chance_below_cost(shown, 20e6, misses), places=6)
+
+    def test_example_shows_what_each_detail_changes(self):
+        self.page.locator("#example").click()
+        self.assertEqual(self.page.locator("#effects tbody tr").count(), 4)
+        self.assertEqual(self.page.locator("#unknown").inner_text(), "")
+
+    def test_unknown_names_are_reported_and_ignored(self):
+        before = self.page.locator("#verdict").inner_text()
+        self.page.locator("#people summary").click()
+        self.page.fill("#director", "Nobody At All")
+        self.assertIn("Nobody At All", self.page.locator("#unknown").inner_text())
+        self.assertEqual(before, self.page.locator("#verdict").inner_text())
 
     def test_dots_can_be_read_with_the_keyboard(self):
         self.page.locator("#dots svg").press("ArrowRight")

@@ -17,33 +17,56 @@
 <main>
   <section class="planner" aria-labelledby="planner-title">
     <h1 id="planner-title">Will this film make its money back?</h1>
-    <p class="lead">Describe a film. The page finds the real films most like it and shows what they earned.</p>
+    <p class="lead">Describe a film idea. The page estimates its worldwide gross, then shows the real films most like it. <button type="button" id="example">Try an example</button></p>
     <div class="plan">
       <form id="plan">
-        <label>Genre <select id="genre"></select></label>
-        <label for="budget">Budget <output id="budget-text" for="budget"></output></label>
-        <input id="budget" type="range" min="0" max="100" value="58">
-        <label>Release <select id="season">
-          <option value="">Any time</option>
-          <option value="0,1,2,3">January to April</option>
-          <option value="4,5,6,7">May to August</option>
-          <option value="8,9">September and October</option>
-          <option value="10,11">November and December</option>
-        </select></label>
+        <fieldset>
+          <legend>The film</legend>
+          <label>Genre <select id="genre"></select></label>
+          <label>Second genre <select id="genre-2"><option value="">None</option></select></label>
+          <label for="budget">Budget <output id="budget-text" for="budget"></output></label>
+          <input id="budget" type="range" min="0" max="100" value="58">
+          <label>Release <select id="season">
+            <option value="">Any time</option>
+            <option value="0,1,2,3">January to April</option>
+            <option value="4,5,6,7">May to August</option>
+            <option value="8,9">September and October</option>
+            <option value="10,11">November and December</option>
+          </select></label>
+          <label>Rating <select id="rating"><option>G</option><option>PG</option><option>PG-13</option><option selected>R</option></select></label>
+          <label>Length, in minutes <input id="minutes" type="number" min="60" max="240" value="110" inputmode="numeric"></label>
+        </fieldset>
+        <details id="people">
+          <summary>Add the people (optional)</summary>
+          <label>Director <input id="director" list="directors" autocomplete="off" placeholder="Start typing a name"></label>
+          <label>Lead actor <input id="actor-1" list="actors" autocomplete="off"></label>
+          <label>Second lead <input id="actor-2" list="actors" autocomplete="off"></label>
+          <label>Follows an earlier film <input id="follows" list="earlier" autocomplete="off" placeholder="Start typing a title"></label>
+          <p class="note" id="unknown" aria-live="polite"></p>
+        </details>
+        <button type="reset">Clear</button>
       </form>
       <div class="answer">
         <h2 id="verdict" aria-live="polite"></h2>
         <p id="range"></p>
+        <div id="effects"></div>
+        <h3 id="similar-title"></h3>
         <div id="dots"></div>
         <p class="readout" id="film-readout"></p>
       </div>
     </div>
+    <datalist id="directors"></datalist><datalist id="actors"></datalist><datalist id="earlier"></datalist>
     <details>
       <summary>See these films</summary>
       <button type="button" id="films-csv">Download as CSV</button>
       <div class="scroll" id="films"></div>
     </details>
-    <p class="note">These films are a guide, not a forecast. When tested on 928 later films, estimates made this way were typically out by a factor of two. Box office is shared with cinemas and marketing costs are not counted, so a film usually needs well over its budget to profit.</p>
+    <details>
+      <summary>How far to trust this</summary>
+      <p id="trust"></p>
+      <div class="scroll" id="groups"></div>
+      <p class="note">Records cover films up to 2019, so newer people and hits are missing. Box office is shared with cinemas and marketing costs are not counted, so a film usually needs well over its budget to profit. Amounts are in 2020 dollars.</p>
+    </details>
   </section>
 
   <article>
@@ -71,6 +94,7 @@
     <section>
       <h3>An actor's past hits say little about the next ones</h3>
       <p id="career-story"></p>
+      <p id="record-story"></p>
       <div class="bars" id="by-career"></div>
     </section>
 
@@ -83,7 +107,7 @@
           <tr><td>Budget $82M for an 80% margin.</td><td><strong>Does not hold.</strong> That figure came from the 25 most profitable films. About a quarter of all films with $50M to $100M budgets grossed less than they cost.</td></tr>
           <tr><td>Animation, adventure and sci-fi earn the most.</td><td><strong>Holds.</strong> They also lose money least often, along with family films.</td></tr>
           <tr><td>Release most films in summer.</td><td><strong>Partly holds.</strong> May to July does well, but so does January. Avoiding September and October matters more.</td></tr>
-          <tr><td>Hire actors and directors with high past profits.</td><td><strong>Does not hold for actors.</strong> Past gains barely predicted later ones. Directors were not rechecked here.</td></tr>
+          <tr><td>Hire actors and directors with high past profits.</td><td><strong>Does not hold for actors.</strong> Past gains in dollars barely predicted later ones. Measured against what a film's budget and genre would suggest, records of both actors and directors help a little.</td></tr>
           <tr><td>Spend $35M to win an Oscar.</td><td><strong>Not supported.</strong> The awards file is almost entirely winning films, so it cannot show what raises the chance of winning.</td></tr>
           <tr><td>PG-13 is the best rating outside animation.</td><td><strong>Partly holds.</strong> PG and PG-13 films lose money less often than R films, but R films also have smaller budgets.</td></tr>
           <tr><td>Aim for a 66% margin per film.</td><td><strong>Does not hold.</strong> It described the 25 leading studios, not a new one.</td></tr>
@@ -101,6 +125,7 @@
 </main>
 <footer>Portfolio demo · Kunal Kapoor</footer>
 <script src="data.js"></script>
+<script src="model.js"></script>
 <script src="planner.js"></script>
 <script src="app.js"></script>
 </body>

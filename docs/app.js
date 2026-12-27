@@ -24,8 +24,11 @@ function svg(tag, attributes = {}, text) {
 
 /* ---------- Planner ---------- */
 DATA.genres.forEach((g) => $("genre").append(el("option", { value: g }, g)));
-$("genre").value = "Horror";
-$("budget").value = 38;
+DATA.genres.forEach((g) => $("genre-2").append(el("option", { value: g }, g)));
+const START = { genre: "Horror", budget: 38 };
+Object.entries(START).forEach(([id, value]) => { $(id).value = value; });
+[["directors", MODEL.directors], ["actors", MODEL.actors], ["earlier", MODEL.earlier]].forEach(([id, names]) =>
+  $(id).append(...Object.keys(names).map((name) => el("option", { value: name }))));
 // The slider runs from $1M to $400M, with equal steps for equal ratios.
 const budgetValue = () => {
   const raw = 400 ** ($("budget").value / 100);
@@ -91,21 +94,53 @@ function dotPlot(host, films) {
   pick(Math.floor(placed.length / 2));
 }
 
+const PEOPLE = [["director", MODEL.directors], ["actor-1", MODEL.actors], ["actor-2", MODEL.actors], ["follows", MODEL.earlier]];
+const typed = (id) => $(id).value.trim();
+function readPlan() {
+  const minutes = Number($("minutes").value);
+  return {
+    genres: [...new Set([$("genre").value, $("genre-2").value].filter(Boolean))],
+    budget: budgetValue(),
+    months: $("season").value ? $("season").value.split(",").map(Number) : null,
+    rating: $("rating").value,
+    minutes: minutes >= 60 && minutes <= 240 ? minutes : 110,
+    director: [typed("director")].filter((name) => MODEL.directors[name]),
+    cast: [typed("actor-1"), typed("actor-2")].filter((name) => MODEL.actors[name]),
+    follows: typed("follows"),
+  };
+}
+function showEffects(idea, parts) {
+  const films = (role, name) => `${name}, ${RECORDS[role][name][1]} films here`;
+  const rows = [
+    [idea.director.map((n) => films("director", n)).join(""), parts.director],
+    [idea.cast.map((n) => films("cast", n)).join("; "), parts.cast],
+    [MODEL.earlier[idea.follows] === undefined ? "" : `Follows ${idea.follows}`, parts.follows],
+    [idea.minutes === 110 ? "" : `${idea.minutes} minutes long, instead of 110`, parts.length],
+  ].filter(([name]) => name);
+  $("effects").replaceChildren(...(rows.length ? [el("table", {}, el("caption", {}, "What your details change"),
+    el("tbody", {}, ...rows.map(([name, log]) => {
+      const change = Math.round((10 ** log - 1) * 100);
+      return el("tr", {}, el("th", { scope: "row" }, name), el("td", {}, change ? `${change > 0 ? "+" : "\u2212"}${Math.abs(change)}%` : "No change"));
+    })))] : []));
+}
+
 function plan() {
-  const budget = budgetValue();
-  const genre = $("genre").value;
-  const months = $("season").value ? $("season").value.split(",").map(Number) : null;
-  shown = similarFilms(genre, budget, months);
-  const result = outlook(shown, budget);
+  const idea = readPlan();
+  const { budget, months } = idea;
+  shown = similarFilms(idea.genres[0], budget, months);
+  const past = outlook(shown, budget);
+  const result = estimate(idea);
   $("budget-text").textContent = dollars(budget);
   $("budget").setAttribute("aria-valuetext", `${budget} million dollars`);
-  $("verdict").textContent = result.lost
-    ? `${result.lost} of the ${shown.length} most similar films grossed less than they cost`
-    : `All ${shown.length} of the most similar films grossed at least what they cost`;
+  $("verdict").textContent = `About a ${percent(result.chance)} chance of grossing less than it costs`;
+  $("range").textContent = `A film like this would typically gross about ${dollars(result.typical)} worldwide. `
+    + `Four in five would land between ${dollars(result.low)} and ${dollars(result.high)}.`;
+  showEffects(idea, result.parts);
+  const unknown = PEOPLE.filter(([id, names]) => typed(id) && names[typed(id)] === undefined).map(([id]) => typed(id));
+  $("unknown").textContent = unknown.length ? `Not counted, because there is no match here: ${unknown.join(", ")}. Pick from the list. People need two films to 2019.` : "";
+  $("similar-title").textContent = `${past.lost} of the ${shown.length} ${idea.genres[0].toLowerCase()} films closest in budget grossed less than they cost`;
   const costs = shown.map((f) => f.budget);
-  $("range").textContent = `At their rates, a ${dollars(budget)} film would typically gross about ${dollars(result.typical)}. `
-    + `Four in five would land between ${dollars(result.low)} and ${dollars(result.high)}. `
-    + `These films cost from ${dollars(Math.min(...costs))} to ${dollars(Math.max(...costs))}.`;
+  $("similar-title").append(el("small", {}, `They cost from ${dollars(Math.min(...costs))} to ${dollars(Math.max(...costs))}.`));
   dotPlot($("dots"), shown);
   const body = el("tbody");
   [...shown].sort((a, b) => b.multiple - a.multiple).forEach((f) => body.append(el("tr", {},
@@ -115,6 +150,18 @@ function plan() {
 }
 $("plan").addEventListener("input", plan);
 $("plan").addEventListener("submit", (event) => event.preventDefault());
+$("plan").addEventListener("reset", () => setTimeout(() => {
+  Object.entries(START).forEach(([id, value]) => { $(id).value = value; });
+  plan();
+}));
+$("example").addEventListener("click", () => {
+  Object.entries({ genre: "Horror", "genre-2": "Mystery", budget: 50, season: "8,9", rating: "R", minutes: 112,
+    director: "James Wan", "actor-1": "Patrick Wilson", "actor-2": "Vera Farmiga", follows: "The Conjuring (2013)" })
+    .forEach(([id, value]) => { $(id).value = value; });
+  $("people").open = true;
+  plan();
+  if (window.innerWidth <= 760) $("verdict").scrollIntoView({ block: "start" });
+});
 $("films-csv").addEventListener("click", () => {
   const quote = (v) => `"${String(v).replaceAll('"', '""')}"`;
   const lines = [["film", "year", "budget_musd_2020", "gross_musd_2020", "gross_over_budget"],
@@ -158,6 +205,14 @@ bars($("by-career"), ["Average gain per film", "Middle actor of the group"], [
   { label: "The same actors, from 2010", value: c.top_after, text: dollars(c.top_after) },
   { label: "All these actors, from 2010", value: c.all_after, text: dollars(c.all_after) },
 ], ["The same actors, from 2010"]);
+
+const T = MODEL.test;
+$("trust").textContent = `The method was fitted on films to 2012 and scored on ${T.films} films from 2013 to 2019. ${percent(T.within_double)} of its estimates were within double or half of the real gross, against 50% for multiplying the budget by the genre's usual return. The four in five range held ${percent(T.held)} of the time, so treat it as slightly too narrow. The table splits the same films into four equal groups by the chance they were given.`;
+$("groups").replaceChildren(el("table", {}, el("caption", {}, "Chance of grossing less than it cost"),
+  el("thead", {}, el("tr", {}, ...["Group", "Average chance given", "Films that did", "Films"].map((h) => el("th", { scope: "col" }, h)))),
+  el("tbody", {}, ...T.loss_groups.map((g, i) => el("tr", {}, el("th", { scope: "row" }, ["Lowest", "Second", "Third", "Highest"][i]),
+    el("td", {}, percent(g.told)), el("td", {}, percent(g.lost)), el("td", {}, String(g.films)))))));
+$("record-story").textContent = "Dollar gains favour whoever makes the largest films. The planner uses a fairer record: how far someone's films beat or missed what their budget, genre, rating and month would suggest. That helps a little.";
 
 let lastWidth = window.innerWidth;
 window.addEventListener("resize", () => {

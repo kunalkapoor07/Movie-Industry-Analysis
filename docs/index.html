@@ -1,1 +1,107 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Movie Industry Explorer</title><link rel="stylesheet" href="styles.css"></head><body><header><a href="https://github.com/kunalkapoor07/Movie-Industry-Analysis">Repository & methodology ↗</a><h1>Movie Industry Explorer</h1><p>Investigate historical budgets, worldwide gross, and transparent financial scenarios.</p></header><main><div class="grid" id="metrics" aria-label="Dataset totals"></div><section><h2>Box office by release year</h2><div class="controls"><label>From year<select id="start"></select></label><label>To year<select id="end"></select></label><label>Measure<select id="measure"><option value="gross_minus_budget">Gross less production budget ($)</option><option value="films">Films</option><option value="gross_to_budget_ratio">Gross/budget ratio</option></select></label><button id="download">Download annual CSV</button></div><p class="note" id="status" aria-live="polite"></p><div class="bar-grid" id="bars"></div><div class="scroll"><table id="results"></table></div></section><section><h2>Financial sensitivity (illustrative)</h2><p>Adjust the hypothetical share of worldwide gross and total cost multiplier. Not actual studio accounting.</p><div class="controls"><label>Gross share<select id="share"><option value=".4">40%</option><option value=".5" selected>50%</option><option value=".6">60%</option></select></label><label>Cost multiplier<select id="cost"><option value="1">1.00×</option><option value="1.25" selected>1.25×</option><option value="1.5">1.50×</option></select></label></div><h3 id="scenario" aria-live="polite"></h3></section><section><h2>Methodology</h2><p>Nominal historical USD from the repository CSV. Gross minus production budget excludes distribution, marketing and other costs. It is not net profit. The annual filter updates the chart and table; headline totals and the sensitivity scenario are full-dataset aggregates.</p></section></main><footer>Portfolio demo · Kunal Kapoor</footer><script src="data.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Will this film make its money back?</title>
+<meta name="description" content="Compare a film idea with real past films, and see which budgets, genres and months lose money most often.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <p><strong>Movie Industry Analysis</strong></p>
+  <a href="https://github.com/kunalkapoor07/Movie-Industry-Analysis">Code and method on GitHub</a>
+</header>
+<main>
+  <section class="planner" aria-labelledby="planner-title">
+    <h1 id="planner-title">Will this film make its money back?</h1>
+    <p class="lead">Describe a film. The page finds the real films most like it and shows what they earned.</p>
+    <div class="plan">
+      <form id="plan">
+        <label>Genre <select id="genre"></select></label>
+        <label for="budget">Budget <output id="budget-text" for="budget"></output></label>
+        <input id="budget" type="range" min="0" max="100" value="58">
+        <label>Release <select id="season">
+          <option value="">Any time</option>
+          <option value="0,1,2,3">January to April</option>
+          <option value="4,5,6,7">May to August</option>
+          <option value="8,9">September and October</option>
+          <option value="10,11">November and December</option>
+        </select></label>
+      </form>
+      <div class="answer">
+        <h2 id="verdict" aria-live="polite"></h2>
+        <p id="range"></p>
+        <div id="dots"></div>
+        <p class="readout" id="film-readout"></p>
+      </div>
+    </div>
+    <details>
+      <summary>See these films</summary>
+      <button type="button" id="films-csv">Download as CSV</button>
+      <div class="scroll" id="films"></div>
+    </details>
+    <p class="note">These films are a guide, not a forecast. When tested on 928 later films, estimates made this way were typically out by a factor of two. Box office is shared with cinemas and marketing costs are not counted, so a film usually needs well over its budget to profit.</p>
+  </section>
+
+  <article>
+    <h2>What 2,745 films say about risk</h2>
+    <p id="overall"></p>
+
+    <section>
+      <h3>The largest films lose money least often</h3>
+      <p id="budget-story"></p>
+      <div class="bars" id="by-budget"></div>
+    </section>
+
+    <section>
+      <h3>Animation is the safest genre, horror is the best value</h3>
+      <p id="genre-story"></p>
+      <div class="bars" id="by-genre"></div>
+    </section>
+
+    <section>
+      <h3>September and October are the hardest months</h3>
+      <p id="month-story"></p>
+      <div class="bars" id="by-month"></div>
+    </section>
+
+    <section>
+      <h3>An actor's past hits say little about the next ones</h3>
+      <p id="career-story"></p>
+      <div class="bars" id="by-career"></div>
+    </section>
+
+    <section>
+      <h3>What changed from the first analysis</h3>
+      <p>The original notebook drew eight conclusions. Checking them with yearly inflation and with the films that lost money included changes most of them.</p>
+      <div class="scroll"><table class="claims">
+        <thead><tr><th scope="col">First conclusion</th><th scope="col">Now</th></tr></thead>
+        <tbody>
+          <tr><td>Budget $82M for an 80% margin.</td><td><strong>Does not hold.</strong> That figure came from the 25 most profitable films. About a quarter of all films with $50M to $100M budgets grossed less than they cost.</td></tr>
+          <tr><td>Animation, adventure and sci-fi earn the most.</td><td><strong>Holds.</strong> They also lose money least often, along with family films.</td></tr>
+          <tr><td>Release most films in summer.</td><td><strong>Partly holds.</strong> May to July does well, but so does January. Avoiding September and October matters more.</td></tr>
+          <tr><td>Hire actors and directors with high past profits.</td><td><strong>Does not hold for actors.</strong> Past gains barely predicted later ones. Directors were not rechecked here.</td></tr>
+          <tr><td>Spend $35M to win an Oscar.</td><td><strong>Not supported.</strong> The awards file is almost entirely winning films, so it cannot show what raises the chance of winning.</td></tr>
+          <tr><td>PG-13 is the best rating outside animation.</td><td><strong>Partly holds.</strong> PG and PG-13 films lose money less often than R films, but R films also have smaller budgets.</td></tr>
+          <tr><td>Aim for a 66% margin per film.</td><td><strong>Does not hold.</strong> It described the 25 leading studios, not a new one.</td></tr>
+          <tr><td>Copy Disney and open in 3,818 cinemas.</td><td><strong>Not supported.</strong> It rests on 66 films, and popular films are given more cinemas.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <h3>About the data</h3>
+      <p>Budgets and worldwide grosses were collected for the original project from The Numbers and IMDb. Amounts are in 2020 dollars, using the yearly US consumer price index from the Bureau of Labor Statistics. The story covers releases from 2000 to 2019. The planner also has 11 films from 2020.</p>
+      <p>Films without a published budget are missing, and those are often small films that did poorly. Real loss rates are probably higher than shown.</p>
+    </section>
+  </article>
+</main>
+<footer>Portfolio demo · Kunal Kapoor</footer>
+<script src="data.js"></script>
+<script src="planner.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@ import numpy as np
 
 BASE = Path(__file__).resolve().parent
 BUDGETS = BASE / "data" / "IMDb_budgets.csv"
+RECENT = BASE / "data" / "recent_films.csv"
 CPI = BASE / "data" / "cpi_annual.csv"
 
 BASE_YEAR = 2020          # dollars used in every adjusted figure
@@ -22,6 +23,8 @@ TEST_YEARS = (2013, 2019) # 2020 is left out: cinemas closed that spring
 ALPHAS = (0.1, 1.0, 10.0, 100.0, 300.0)
 MIN_GENRE_FILMS = 60
 SIMILAR_FILMS = 40
+CLOSED_YEARS = (2020, 2021) # cinemas were closed or half full, so the planner does not learn from these
+RECENT_YEARS = (2022, 2026) # a second test, on films from another source
 SIMILAR_FROM = 2000       # older films in the data are mostly the ones people remember
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -66,6 +69,19 @@ def load_films(path=BUDGETS, cpi=None):
                 "multiple": gross / budget,
             })
     return films, rejected
+
+
+def load_recent(older=(), path=RECENT):
+    """Films from Wikidata, released from 2020 on, in the same form. Films already in `older` are left out."""
+    known = {(film["title"].casefold(), film["year"]) for film in older}
+    films, _ = load_films(path)
+    return [film for film in films if (film["title"].casefold(), film["year"]) not in known]
+
+
+def planner_films():
+    """Every film the planner may show or learn from: both files, without the closed years."""
+    older, _ = load_films()
+    return [film for film in older + load_recent(older) if film["year"] not in CLOSED_YEARS]
 
 
 def common_genres(films):

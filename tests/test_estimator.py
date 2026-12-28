@@ -43,6 +43,17 @@ class Records(unittest.TestCase):
         self.assertAlmostEqual(self.result["range_held"], 0.76, places=2)
         self.assertLess(self.result["brier"], self.result["brier_usual_rate"])
 
+    def test_films_from_2020_never_reach_the_first_test(self):
+        older = [f for f in self.films if f["year"] < 2020]
+        self.assertEqual(estimator.test(older)["results"], self.result["results"])
+
+    def test_published_results_on_later_films(self):
+        recent, _ = estimator.test_recent(self.films, "everything")
+        self.assertEqual((recent["open"]["films"], recent["closed"]["films"]), (130, 73))
+        self.assertAlmostEqual(recent["open"]["planner"]["typical_miss_factor"], 1.83, places=2)
+        self.assertAlmostEqual(recent["open"]["baseline"]["typical_miss_factor"], 2.08, places=2)
+        self.assertAlmostEqual(recent["closed"]["lost"], 0.44, places=2)
+
     def test_saved_page_data_matches_a_fresh_fit(self):
         saved = json.loads(estimator.OUTPUT.read_text(encoding="utf-8").removeprefix("const MODEL = ").rstrip(";\n"))
         fresh = estimator.for_browser(self.films)

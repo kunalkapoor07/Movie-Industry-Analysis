@@ -14,7 +14,7 @@ PAGE = (movie_model.BASE / "docs" / "index.html").as_uri()
 class Site(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.films, _ = movie_model.load_films()
+        cls.films = movie_model.planner_films()
         cls.playwright = sync_playwright().start()
         cls.browser = cls.playwright.chromium.launch(channel="chrome")
 
@@ -58,7 +58,7 @@ class Site(unittest.TestCase):
     def test_estimate_matches_python(self):
         films = estimator.load()
         chosen = estimator.test(films)["chosen"]
-        genres, _, people, fitted = estimator.train(films, movie_model.TEST_YEARS[1])
+        genres, _, people, fitted = estimator.train(films, movie_model.RECENT_YEARS[1])
         wan = estimator.shrunk(people["directors", "James Wan"])
         idea = {"budget": 20e6, "genres": ["Horror", "Mystery"], "rating": "R", "month": 8,
                 "record": {"director": wan, "cast": 0.0, "in_series": 0.0, "series": 0.0, "length": math.log10(100 / 110)}}
@@ -75,6 +75,12 @@ class Site(unittest.TestCase):
         self.page.locator("#example").click()
         self.assertEqual(self.page.locator("#effects tbody tr").count(), 4)
         self.assertEqual(self.page.locator("#unknown").inner_text(), "")
+
+    def test_recent_people_and_films_can_be_picked(self):
+        self.assertTrue(self.page.evaluate("Boolean(MODEL.earlier['Barbie (2023)'] && MODEL.directors['Greta Gerwig'])"))
+        years = self.page.evaluate("[...new Set(FILMS.map(f => f.year))]")
+        self.assertIn(2025, years)
+        self.assertFalse(set(movie_model.CLOSED_YEARS) & set(years))
 
     def test_unknown_names_are_reported_and_ignored(self):
         before = self.page.locator("#verdict").inner_text()

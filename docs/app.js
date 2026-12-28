@@ -137,7 +137,7 @@ function plan() {
     + `Four in five would land between ${dollars(result.low)} and ${dollars(result.high)}.`;
   showEffects(idea, result.parts);
   const unknown = PEOPLE.filter(([id, names]) => typed(id) && names[typed(id)] === undefined).map(([id]) => typed(id));
-  $("unknown").textContent = unknown.length ? `Not counted, because there is no match here: ${unknown.join(", ")}. Pick from the list. People need two films to 2019.` : "";
+  $("unknown").textContent = unknown.length ? `Not counted, because there is no match here: ${unknown.join(", ")}. Pick from the list. People need at least two films in the data.` : "";
   $("similar-title").textContent = `${past.lost} of the ${shown.length} ${idea.genres[0].toLowerCase()} films closest in budget grossed less than they cost`;
   const costs = shown.map((f) => f.budget);
   $("similar-title").append(el("small", {}, `They cost from ${dollars(Math.min(...costs))} to ${dollars(Math.max(...costs))}.`));
@@ -206,8 +206,15 @@ bars($("by-career"), ["Average gain per film", "Middle actor of the group"], [
   { label: "All these actors, from 2010", value: c.all_after, text: dollars(c.all_after) },
 ], ["The same actors, from 2010"]);
 
-const T = MODEL.test;
-$("trust").textContent = `The method was fitted on films to 2012 and scored on ${T.films} films from 2013 to 2019. ${percent(T.within_double)} of its estimates were within double or half of the real gross, against 50% for multiplying the budget by the genre's usual return. The four in five range held ${percent(T.held)} of the time, so treat it as slightly too narrow. The table splits the same films into four equal groups by the chance they were given.`;
+const T = MODEL.test, now = T.recent.open, closed = T.recent.closed;
+const recentCheck = `It was then tried, unchanged since 2019, on ${now.films} films from ${now.years[0]} to ${now.years[1]}: ${percent(now.planner.within_double)} were within double or half, and the typical miss was ${now.planner.typical_miss_factor.toFixed(2)} times, against ${now.baseline.typical_miss_factor.toFixed(2)} for the genre's usual return.`;
+$("recent-story").textContent = `${percent(closed.lost)} of ${closed.films} films from 2020 and 2021 grossed less than they cost. Of ${now.films} films released since, ${percent(now.lost)} did, about the same as before. These groups are small, and films people write about are more likely to be in them.`;
+bars($("by-period"), ["Release", "Films that grossed less than they cost"], [
+  { label: "2000 to 2019", value: F.overall.lost, text: percent(F.overall.lost) },
+  { label: "2020 and 2021", value: closed.lost, text: percent(closed.lost) },
+  { label: `${now.years[0]} to ${now.years[1]}`, value: now.lost, text: percent(now.lost) },
+], ["2020 and 2021"]);
+$("trust").textContent = `The method was fitted on films to 2012 and scored on ${T.films} films from 2013 to 2019. ${percent(T.within_double)} of its estimates were within double or half of the real gross, against 50% for multiplying the budget by the genre's usual return. The four in five range held ${percent(T.held)} of the time, so treat it as slightly too narrow. ${recentCheck} The table splits the 2013 to 2019 films into four equal groups by the chance they were given.`;
 $("groups").replaceChildren(el("table", {}, el("caption", {}, "Chance of grossing less than it cost"),
   el("thead", {}, el("tr", {}, ...["Group", "Average chance given", "Films that did", "Films"].map((h) => el("th", { scope: "col" }, h)))),
   el("tbody", {}, ...T.loss_groups.map((g, i) => el("tr", {}, el("th", { scope: "row" }, ["Lowest", "Second", "Third", "Highest"][i]),

@@ -9,7 +9,7 @@ OUTPUT = movie_model.BASE / "docs" / "data.js"
 
 def build():
     films, _ = movie_model.load_films()
-    recent = [f for f in films if f["year"] >= movie_model.SIMILAR_FROM]
+    recent = [f for f in movie_model.planner_films() if f["year"] >= movie_model.SIMILAR_FROM]
     genres = movie_model.common_genres(recent)
     # Dollars are rounded to thousands so the page stays small.
     rows = [[f["title"], f["year"], f["month"], [genres.index(g) for g in f["genres"] if g in genres],

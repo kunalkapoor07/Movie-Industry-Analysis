@@ -15,7 +15,7 @@ from datetime import datetime
 import numpy as np
 
 import movie_model
-from movie_model import BASE, BUDGETS
+from movie_model import BASE, BUDGETS, RECENT
 
 FIRST_YEAR = 1985        # the oldest films in the data are mostly famous ones
 WAIT_DAYS = 90           # a film's result is known about three months after release
@@ -55,7 +55,20 @@ def load():
         film["minutes"] = float(extra[key]["Runtime"] or 0) or None
         film["directors"] = people.get(key, {}).get("Directors", [])
         film["actors"] = people.get(key, {}).get("Actors", [])
+    films += load_recent(films)
     return sorted(films, key=lambda film: (film["released"], film["title"]))
+
+
+def load_recent(older):
+    with open(RECENT, encoding="utf-8", newline="") as handle:
+        rows = {(row["Movie"], int(row["Year"])): row for row in csv.DictReader(handle)}
+    films = movie_model.load_recent(older)
+    for film in films:
+        row = rows[film["title"], film["year"]]
+        film["released"] = datetime.strptime(row["Release Date"], "%b %d, %Y")
+        film["minutes"] = float(row["Runtime"] or 0) or None
+        film["directors"], film["actors"] = ([n for n in row[role].split("|") if n] for role in ("Directors", "Actors"))
+    return films
 
 
 def shrunk(values):
@@ -67,6 +80,8 @@ def add_records(films, base):
     people, series, waiting = defaultdict(list), {}, []
 
     def learn(film):
+        if film["year"] in movie_model.CLOSED_YEARS:
+            return      # a closed cinema says nothing about the people who made the film
         surprise = math.log10(film["gross"]) - movie_model.predict_log(base, film)
         for role in ("directors", "actors"):
             for name in film[role]:
@@ -122,11 +137,17 @@ def between(films, first, last):
     return [f for f in films if first <= f["year"] <= last]
 
 
+def open_years(films, last):
+    """Films up to `last`, without the years when cinemas were closed."""
+    return [f for f in films if f["year"] <= last and f["year"] not in movie_model.CLOSED_YEARS]
+
+
 def train(films, last):
     """Fit every choice of inputs on films up to `last`. Record features are recomputed to match."""
-    seen = between(films, FIRST_YEAR, last)
-    genres = movie_model.common_genres([f for f in films if f["year"] <= last])
-    base = movie_model.fit_ridge([f for f in films if f["year"] <= last], genres, BASE_ALPHA)
+    past = open_years(films, last)
+    seen = [f for f in past if f["year"] >= FIRST_YEAR]
+    genres = movie_model.common_genres(past)
+    base = movie_model.fit_ridge(past, genres, BASE_ALPHA)
     people = add_records(films, base)
     return genres, base, people, {name: fit(seen, genres, parts) for name, parts in CHOICES.items()}
 
@@ -179,15 +200,33 @@ def test(films):
     }
 
 
+def test_recent(films, chosen):
+    """Score the planner as it stood in 2019, with nothing changed, on films from 2020 on."""
+    genres, _, _, fitted = train(films, movie_model.TEST_YEARS[1])
+    earlier = open_years(films, movie_model.TEST_YEARS[1])
+    result, misses = {}, None
+    for name, years in (("open", movie_model.RECENT_YEARS), ("closed", movie_model.CLOSED_YEARS)):
+        later = between(films, *years)
+        predictions = predict(fitted[chosen], later, genres, CHOICES[chosen])
+        if name == "open":
+            misses = actual(later) - predictions
+        result[name] = {"years": list(years), "films": len(later),
+                        "lost": float(np.mean([f["multiple"] < 1 for f in later])),
+                        "planner": movie_model.score(later, predictions),
+                        "baseline": movie_model.score(later, movie_model.genre_multiple_baseline(earlier, later))}
+    return result, misses
+
+
 def for_browser(films):
-    """Refit on every film to 2019. The range comes from the misses on the 2013 to 2019 test."""
+    """Refit on every film from years with open cinemas. The range comes from the misses in both tests."""
     result = test(films)
     parts = CHOICES[result["chosen"]]
+    recent, recent_misses = test_recent(films, result["chosen"])
     genres, _, _, fitted = train(films, movie_model.LAST_TRAIN_YEAR)
     later = between(films, *movie_model.TEST_YEARS)
-    misses = np.sort(actual(later) - predict(fitted[result["chosen"]], later, genres, parts))
+    misses = np.sort(np.concatenate([actual(later) - predict(fitted[result["chosen"]], later, genres, parts), recent_misses]))
 
-    genres, base, people, fitted = train(films, movie_model.TEST_YEARS[1])
+    genres, base, people, fitted = train(films, movie_model.RECENT_YEARS[1])
     names = movie_model.feature_names(genres) + columns(parts)
     weights = dict(zip(names, (round(float(w), 5) for w in fitted[result["chosen"]][1:])))
 
@@ -195,18 +234,20 @@ def for_browser(films):
         return {name: [round(shrunk(v), 3), len(v)] for (kind, name), v in sorted(people.items()) if kind == role and len(v) >= 2}
 
     surprises = {f"{f['title']} ({f['year']})": round(math.log10(f["gross"]) - movie_model.predict_log(base, f), 3)
-                 for f in films if f["year"] >= movie_model.SIMILAR_FROM}
+                 for f in films if f["year"] >= movie_model.SIMILAR_FROM and f["year"] not in movie_model.CLOSED_YEARS}
     return {"intercept": round(float(fitted[result["chosen"]][0]), 5), "weights": weights, "genres": genres,
             "misses": [round(float(m), 3) for m in misses], "directors": records("directors"),
             "actors": records("actors"), "earlier": surprises,
             "test": {"films": result["test_films"], "held": round(result["range_held"], 3),
                      "within_double": round(result["results"][result["chosen"]]["within_double"], 3),
                      "miss": round(result["results"][result["chosen"]]["typical_miss_factor"], 2),
+                     "recent": recent,
                      "loss_groups": [{k: round(v, 3) for k, v in g.items()} for g in result["loss_groups"]]}}
 
 
 if __name__ == "__main__":
     data = load()
-    print(json.dumps(test(data), indent=2))
+    first = test(data)
+    print(json.dumps({"to 2019": first, "from 2020": test_recent(data, first["chosen"])[0]}, indent=2))
     text = json.dumps(for_browser(data), ensure_ascii=True, separators=(",", ":"), allow_nan=False)
     OUTPUT.write_text(f"const MODEL = {text};\n", encoding="utf-8")
